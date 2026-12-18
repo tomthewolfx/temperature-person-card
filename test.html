@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature Person Card – test page</title>
+<style>
+  :root {
+    --primary-text-color: #212121;
+    --secondary-text-color: #727272;
+    --card-background-color: #fff;
+    --divider-color: #999;
+  }
+  body.dark {
+    --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b;
+    --card-background-color: #1c1c1c;
+    --divider-color: #666;
+    background: #111; color: #e1e1e1;
+  }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f2f2f2; color: #222; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; max-width: 900px; margin: 0 auto; }
+  .panel { flex: 1 1 320px; min-width: 300px; }
+  .card { flex: 0 0 auto; width: 300px; background: var(--card-background-color); border-radius: 12px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.25); padding: 8px; }
+  fieldset { border: 1px solid #bbb; border-radius: 8px; margin: 0 0 12px; padding: 10px 12px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row input[type=range] { flex: 1; }
+  .row output { min-width: 80px; text-align: right; font-variant-numeric: tabular-nums; }
+  select { padding: 2px 4px; }
+  .presets button { margin: 2px 4px 2px 0; padding: 4px 8px; cursor: pointer; }
+  small { color: #777; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card"><temperature-person id="card"></temperature-person></div>
+
+  <div class="panel">
+    <fieldset>
+      <legend>Temperature</legend>
+      <div class="row">
+        <input id="t" type="range" min="-20" max="40" step="0.5" value="12">
+        <output id="t_o"></output>
+      </div>
+      <div class="row">
+        <label>Entity state
+          <select id="t_mode">
+            <option value="on">active</option>
+            <option value="unavailable">unavailable</option>
+          </select>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Rain (rain_entity)</legend>
+      <div class="row">
+        <input id="r" type="range" min="0" max="15" step="0.1" value="0">
+        <output id="r_o"></output>
+      </div>
+      <div class="row">
+        <label>Entity state
+          <select id="r_mode">
+            <option value="on">active</option>
+            <option value="unavailable">unavailable</option>
+            <option value="unknown">unknown</option>
+            <option value="off">not in card config</option>
+          </select>
+        </label>
+        <label>Unit
+          <select id="r_unit"><option>mm/h</option><option>in/h</option></select>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Wind (wind_entity)</legend>
+      <div class="row">
+        <input id="w" type="range" min="0" max="25" step="0.5" value="0">
+        <output id="w_o"></output>
+      </div>
+      <div class="row">
+        <label>Entity state
+          <select id="w_mode">
+            <option value="on">active</option>
+            <option value="unavailable">unavailable</option>
+            <option value="unknown">unknown</option>
+            <option value="off">not in card config</option>
+          </select>
+        </label>
+        <label>Unit
+          <select id="w_unit"><option>m/s</option><option>km/h</option><option>mph</option><option>kn</option></select>
+        </label>
+      </div>
+      <small>The slider is always in m/s; the value sent to the entity is converted to the selected unit.</small>
+    </fieldset>
+
+    <fieldset>
+      <legend>Presets &amp; display</legend>
+      <div class="presets">
+        <button data-p="-12,0,3">Frost, light wind</button>
+        <button data-p="-3,3,2">Snow</button>
+        <button data-p="12,2,2">Rain + umbrella</button>
+        <button data-p="10,6,12">Storm (umbrella inside out)</button>
+        <button data-p="18,0,7">Fresh wind</button>
+        <button data-p="31,5,1">Heat + rain</button>
+      </div>
+      <div class="row">
+        <label>Card language
+          <select id="lang"><option value="auto">auto (browser)</option><option value="en">English</option><option value="cs">Čeština</option></select>
+        </label>
+      </div>
+      <div class="row"><label><input type="checkbox" id="dark"> Dark background</label></div>
+    </fieldset>
+  </div>
+</div>
+
+<script src="temperature-person-card.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const card = $("card");
+
+// convert from m/s and mm/h to the unit selected for the entity
+const windFactor = { "m/s": 1, "km/h": 3.6, "mph": 2.23694, "kn": 1.94384 };
+const rainFactor = { "mm/h": 1, "in/h": 1 / 25.4 };
+
+function applyConfig() {
+  const cfg = { entity: "sensor.temperature", language: $("lang").value };
+  if ($("r_mode").value !== "off") cfg.rain_entity = "sensor.rain";
+  if ($("w_mode").value !== "off") cfg.wind_entity = "sensor.wind";
+  card.setConfig(cfg);
+  update();
+}
+
+function update() {
+  const t = +$("t").value, r = +$("r").value, w = +$("w").value;
+  const ru = $("r_unit").value, wu = $("w_unit").value;
+  const rv = r * rainFactor[ru], wv = w * windFactor[wu];
+
+  $("t_o").textContent = `${t} °C`;
+  $("r_o").textContent = `${r} mm/h`;
+  $("w_o").textContent = `${w} m/s`;
+
+  const state = (mode, value, unit) => ({
+    state: mode === "on" ? String(+value.toFixed(2)) : mode,
+    attributes: unit ? { unit_of_measurement: unit } : {}
+  });
+
+  card.hass = { locale: { language: navigator.language || "en" }, states: {
+    "sensor.temperature": state($("t_mode").value, t, "°C"),
+    "sensor.rain":        state($("r_mode").value, rv, ru),
+    "sensor.wind":        state($("w_mode").value, wv, wu)
+  }};
+}
+
+["t", "r", "w", "t_mode", "r_unit", "w_unit"].forEach(id => $(id).addEventListener("input", update));
+["r_mode", "w_mode", "lang"].forEach(id => $(id).addEventListener("input", applyConfig));
+$("dark").addEventListener("change", e => document.body.classList.toggle("dark", e.target.checked));
+
+document.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => {
+  const [t, r, w] = b.dataset.p.split(",");
+  $("t").value = t; $("r").value = r; $("w").value = w;
+  $("r_mode").value = "on"; $("w_mode").value = "on";
+  $("r_unit").value = "mm/h"; $("w_unit").value = "m/s";
+  applyConfig();
+}));
+
+applyConfig();
+</script>
+</body>
+</html>
